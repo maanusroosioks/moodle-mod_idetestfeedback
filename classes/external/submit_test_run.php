@@ -334,10 +334,10 @@ class submit_test_run extends external_api {
     private static function resolve_target(repository $repository, submission $submission): array {
         $users = $repository->get_active_users_by_email($submission->email);
         if (!$users) {
-            throw new validation_exception('validation_usernotfound', $submission->email);
+            throw new validation_exception('validation_usernotfound');
         }
         if (count($users) > 1) {
-            throw new validation_exception('validation_ambiguousemail', $submission->email);
+            throw new validation_exception('validation_ambiguousemail');
         }
         $userid = (int) reset($users)->id;
 

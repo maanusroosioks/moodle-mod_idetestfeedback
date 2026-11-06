@@ -43,10 +43,10 @@ class feedback_saver {
      * @param int $runid the run being commented on
      * @param string[] $submitted result id => submitted feedback
      * @param int $authorid the teacher writing the feedback
-     * @return stdClass[] the results that now carry new feedback, not those cleared
+     * @return array{written: stdClass[], cleared: stdClass[]} the results whose feedback changed, carrying it
      */
     public function save(int $runid, array $submitted, int $authorid): array {
-        $changed = [];
+        $changes = ['written' => [], 'cleared' => []];
 
         foreach ($this->repository->get_results($runid) as $result) {
             $resultid = (int) $result->id;
@@ -62,12 +62,15 @@ class feedback_saver {
 
             $this->repository->update_result_feedback($resultid, $new, $authorid);
 
-            if ($new !== '') {
+            if ($new === '') {
+                $result->feedback = null;
+                $changes['cleared'][] = $result;
+            } else {
                 $result->feedback = $new;
-                $changed[] = $result;
+                $changes['written'][] = $result;
             }
         }
 
-        return $changed;
+        return $changes;
     }
 }

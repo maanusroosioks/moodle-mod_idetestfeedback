@@ -32,6 +32,9 @@ use mod_idetestfeedback\local\validation_exception;
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_idetestfeedback\external\submit_test_run::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_idetestfeedback\local\run_recorder::class)]
 final class submit_test_run_test extends \advanced_testcase {
+    /** @var string Input that breaks when escaped too often, too rarely, or not Unicode safe. */
+    private const TRICKY = '< > & &lt; &gt; &amp; \' \\\' 碁 \\ \\\\';
+
     /** @var string The declaration the fixture's line range points at. */
     private const DECLARATION = "def test_add_returns_sum():\n    assert add(2, 3) == 5";
 
@@ -706,8 +709,27 @@ final class submit_test_run_test extends \advanced_testcase {
         $this->submit($this->params($overrides));
     }
 
+    public function test_tricky_text_is_stored_exactly_as_submitted(): void {
+        $returned = $this->submit($this->params([
+            'results' => [$this->testcase([
+                'testname' => self::TRICKY,
+                'testsuite' => self::TRICKY,
+                'message' => self::TRICKY,
+            ])],
+            'testfiles' => [['path' => self::TRICKY, 'content' => self::TRICKY]],
+        ]));
+
+        [$result] = $this->stored_results($returned);
+        $this->assertSame(self::TRICKY, $result->testname);
+        $this->assertSame(self::TRICKY, $result->testsuite);
+        $this->assertSame(self::TRICKY, $result->message);
+        [$file] = $this->stored_files($returned);
+        $this->assertSame(self::TRICKY, $file->path);
+        $this->assertSame(self::TRICKY, $file->content);
+    }
+
     public function test_it_rejects_an_unknown_email(): void {
-        $this->expect_rejection('validation_usernotfound', 'nobody@example.com');
+        $this->expect_rejection('validation_usernotfound');
 
         $this->submit($this->params(['email' => 'nobody@example.com']));
     }
@@ -765,7 +787,7 @@ final class submit_test_run_test extends \advanced_testcase {
     public function test_it_rejects_an_ambiguous_email(): void {
         $this->getDataGenerator()->create_user(['email' => 'student@example.com']);
 
-        $this->expect_rejection('validation_ambiguousemail', 'student@example.com');
+        $this->expect_rejection('validation_ambiguousemail');
 
         $this->submit($this->params());
     }

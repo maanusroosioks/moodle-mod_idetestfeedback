@@ -18,6 +18,7 @@ namespace mod_idetestfeedback;
 
 use core\exception\moodle_exception;
 use core\exception\required_capability_exception;
+use mod_idetestfeedback\event\feedback_saved;
 use mod_idetestfeedback\local\repository;
 
 /**
@@ -30,6 +31,9 @@ use mod_idetestfeedback\local\repository;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_idetestfeedback\view::class)]
 final class view_test extends \advanced_testcase {
+    /** @var string Input that breaks when escaped too often, too rarely, or not Unicode safe. */
+    private const TRICKY = '< > & &lt; &gt; &amp; \' \\\' 碁 \\ \\\\';
+
     /** @var \stdClass */
     private \stdClass $course;
 
@@ -62,6 +66,7 @@ final class view_test extends \advanced_testcase {
     #[\Override]
     protected function tearDown(): void {
         $_POST = [];
+        $_GET = [];
         parent::tearDown();
     }
 
@@ -220,6 +225,33 @@ final class view_test extends \advanced_testcase {
     }
 
     /**
+     * The feedback saved events an action triggered.
+     *
+     * @param callable $action the action to run
+     * @return feedback_saved[]
+     */
+    private function feedback_events(callable $action): array {
+        $sink = $this->redirectEvents();
+        $action();
+        $events = $sink->get_events();
+        $sink->close();
+
+        return array_values(array_filter($events, fn($event) => $event instanceof feedback_saved));
+    }
+
+    /**
+     * Asserts text appears in the page escaped exactly once.
+     *
+     * @param string $text the text as stored
+     * @param string $html the page
+     */
+    private function assert_escaped_once(string $text, string $html): void {
+        $this->assertStringContainsString(s($text), $html);
+        $this->assertStringNotContainsString($text, $html);
+        $this->assertStringNotContainsString(s(s($text)), $html);
+    }
+
+    /**
      * Asserts an action is refused with the given error.
      *
      * @param string $errorcode the expected moodle_exception error code
@@ -329,6 +361,20 @@ final class view_test extends \advanced_testcase {
         $this->assertNull($this->result_of($run)->feedback);
     }
 
+    public function test_a_get_request_saves_no_feedback(): void {
+        $run = $this->run_for($this->student);
+        $view = $this->open_as($this->teacher, $run);
+        $_GET = [
+            'savefeedback' => 1,
+            'sesskey' => sesskey(),
+            'feedback' => [$this->result_of($run)->id => 'Well done'],
+        ];
+
+        $view->handle_post();
+
+        $this->assertNull($this->result_of($run)->feedback);
+    }
+
     public function test_feedback_is_refused_without_a_valid_sesskey(): void {
         $run = $this->run_for($this->student);
         $view = $this->open_as($this->teacher, $run);
@@ -363,6 +409,86 @@ final class view_test extends \advanced_testcase {
         $result = $this->result_of($run);
         $this->assertSame('Check the edge cases', $result->feedback);
         $this->assertSame((int) $this->teacher->id, (int) $result->feedbackby);
+    }
+
+    public function test_saving_feedback_logs_who_commented_on_whose_run(): void {
+        $run = $this->run_for($this->student, 'FAILED');
+        $view = $this->open_as($this->teacher, $run);
+
+        $events = $this->feedback_events(fn() => $this->post_feedback($view, $run, 'Check the edge cases'));
+
+        $this->assertCount(1, $events);
+        $this->assertSame((int) $run->id, (int) $events[0]->objectid);
+        $this->assertSame((int) $this->teacher->id, (int) $events[0]->userid);
+        $this->assertSame((int) $this->student->id, (int) $events[0]->relateduserid);
+        $this->assertSame((int) $this->instance->cmid, (int) $events[0]->contextinstanceid);
+        $this->assertSame(['written' => 1, 'cleared' => 0], $events[0]->other);
+    }
+
+    public function test_clearing_feedback_is_logged(): void {
+        $run = $this->run_for($this->student, 'FAILED');
+        $this->repository->update_result_feedback((int) $this->result_of($run)->id, 'Old note', (int) $this->teacher->id);
+        $view = $this->open_as($this->teacher, $run);
+
+        $events = $this->feedback_events(fn() => $this->post_feedback($view, $run, ''));
+
+        $this->assertCount(1, $events);
+        $this->assertSame((int) $this->student->id, (int) $events[0]->relateduserid);
+        $this->assertSame(['written' => 0, 'cleared' => 1], $events[0]->other);
+        $this->assertNull($this->result_of($run)->feedback);
+    }
+
+    public function test_writing_and_clearing_in_one_save_logs_both_counts_and_notifies_only_the_written(): void {
+        $run = $this->getDataGenerator()->get_plugin_generator('mod_idetestfeedback')->create_run([
+            'idetestfeedbackid' => $this->instance->id,
+            'userid' => $this->student->id,
+            'results' => [
+                ['testname' => 'testAdd', 'status' => 'FAILED'],
+                ['testname' => 'testSub', 'status' => 'FAILED'],
+            ],
+        ]);
+        $ids = array_column($this->repository->get_results($run->id), 'id', 'testname');
+        $this->repository->update_result_feedback((int) $ids['testSub'], 'Old note', (int) $this->teacher->id);
+        $view = $this->open_as($this->teacher, $run);
+        $messages = $this->redirectMessages();
+
+        $events = $this->feedback_events(fn() => $this->post($view, [
+            'feedback' => [$ids['testAdd'] => 'Check the edge cases', $ids['testSub'] => ''],
+            'notify' => 1,
+        ]));
+
+        $this->assertCount(1, $events);
+        $this->assertSame(['written' => 1, 'cleared' => 1], $events[0]->other);
+        [$message] = $messages->get_messages();
+        $this->assertStringContainsString('testAdd', $message->fullmessage);
+        $this->assertStringNotContainsString('testSub', $message->fullmessage);
+    }
+
+    public function test_saving_unchanged_feedback_logs_nothing(): void {
+        $run = $this->run_for($this->student, 'FAILED');
+        $view = $this->open_as($this->teacher, $run);
+
+        $this->assertSame([], $this->feedback_events(fn() => $this->post_feedback($view, $run, '')));
+    }
+
+    public function test_tricky_input_survives_saving_and_is_escaped_once_on_the_run_page(): void {
+        $run = $this->getDataGenerator()->get_plugin_generator('mod_idetestfeedback')->create_run([
+            'idetestfeedbackid' => $this->instance->id,
+            'userid' => $this->student->id,
+            'results' => [[
+                'testname' => self::TRICKY,
+                'testsuite' => self::TRICKY,
+                'status' => 'FAILED',
+                'message' => self::TRICKY,
+            ]],
+            'files' => [['path' => self::TRICKY, 'content' => self::TRICKY]],
+        ]);
+
+        $this->post_feedback($this->open_as($this->teacher, $run), $run, self::TRICKY);
+        $this->assertSame(self::TRICKY, $this->result_of($run)->feedback);
+
+        $this->assert_escaped_once(self::TRICKY, $this->render($this->open_as($this->teacher, $run)));
+        $this->assert_escaped_once(self::TRICKY, $this->render($this->open_as($this->student, $run)));
     }
 
     public function test_feedback_for_a_run_of_another_activity_is_not_saved(): void {

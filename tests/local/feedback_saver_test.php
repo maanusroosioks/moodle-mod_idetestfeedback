@@ -83,8 +83,9 @@ final class feedback_saver_test extends \advanced_testcase {
             (int) $results['testAdd']->id => 'Well done',
         ], $this->teacher->id);
 
-        $this->assertCount(1, $changed);
-        $this->assertSame('Well done', reset($changed)->feedback);
+        $this->assertCount(1, $changed['written']);
+        $this->assertSame([], $changed['cleared']);
+        $this->assertSame('Well done', reset($changed['written'])->feedback);
         $this->assertSame('Well done', $this->results_by_name()['testAdd']->feedback);
     }
 
@@ -96,11 +97,11 @@ final class feedback_saver_test extends \advanced_testcase {
             (int) $results['testAdd']->id => 'new feedback',
         ], $this->teacher->id);
 
-        $this->assertCount(1, $changed);
+        $this->assertCount(1, $changed['written']);
         $this->assertSame('existing', $this->results_by_name()['testSub']->feedback);
     }
 
-    public function test_save_persists_a_cleared_value_but_does_not_report_it_as_changed(): void {
+    public function test_save_persists_a_cleared_value_and_reports_it_as_cleared(): void {
         $results = $this->results_by_name();
         $this->repository->update_result_feedback((int) $results['testAdd']->id, 'existing', $this->teacher->id);
 
@@ -108,8 +109,23 @@ final class feedback_saver_test extends \advanced_testcase {
             (int) $results['testAdd']->id => '   ',
         ], $this->teacher->id);
 
-        $this->assertCount(0, $changed);
+        $this->assertSame([], $changed['written']);
+        $this->assertCount(1, $changed['cleared']);
+        $this->assertNull(reset($changed['cleared'])->feedback);
         $this->assertNull($this->results_by_name()['testAdd']->feedback);
+    }
+
+    public function test_save_reports_written_and_cleared_results_apart(): void {
+        $results = $this->results_by_name();
+        $this->repository->update_result_feedback((int) $results['testSub']->id, 'existing', $this->teacher->id);
+
+        $changed = $this->saver->save((int) $this->run->id, [
+            (int) $results['testAdd']->id => 'Well done',
+            (int) $results['testSub']->id => '',
+        ], $this->teacher->id);
+
+        $this->assertSame(['testAdd'], array_column($changed['written'], 'testname'));
+        $this->assertSame(['testSub'], array_column($changed['cleared'], 'testname'));
     }
 
     public function test_save_skips_results_whose_trimmed_value_is_unchanged(): void {
@@ -120,7 +136,7 @@ final class feedback_saver_test extends \advanced_testcase {
             (int) $results['testAdd']->id => '  same  ',
         ], $this->teacher->id);
 
-        $this->assertCount(0, $changed);
+        $this->assertSame(['written' => [], 'cleared' => []], $changed);
     }
 
     public function test_save_ignores_a_result_of_another_run(): void {
@@ -135,13 +151,13 @@ final class feedback_saver_test extends \advanced_testcase {
             (int) $otherresult->id => 'Injected',
         ], $this->teacher->id);
 
-        $this->assertSame([], $changed);
+        $this->assertSame(['written' => [], 'cleared' => []], $changed);
         $this->assertNull(current($this->repository->get_results($otherrun->id))->feedback);
     }
 
     public function test_save_with_nothing_submitted_changes_nothing(): void {
         $changed = $this->saver->save((int) $this->run->id, [], $this->teacher->id);
 
-        $this->assertSame([], $changed);
+        $this->assertSame(['written' => [], 'cleared' => []], $changed);
     }
 }

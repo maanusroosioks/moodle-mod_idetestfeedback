@@ -23,6 +23,7 @@ use core\exception\required_capability_exception;
 use core\output\notification;
 use core\output\single_select;
 use core\url;
+use mod_idetestfeedback\event\feedback_saved;
 use mod_idetestfeedback\local\feedback_history;
 use mod_idetestfeedback\local\feedback_notifier;
 use mod_idetestfeedback\local\feedback_saver;
@@ -182,7 +183,7 @@ class view {
      * The form is a template rather than a moodleform, so the session key is checked here.
      */
     public function handle_post(): void {
-        if (!optional_param('savefeedback', 0, PARAM_BOOL)) {
+        if (!data_submitted() || !optional_param('savefeedback', 0, PARAM_BOOL)) {
             return;
         }
 
@@ -195,13 +196,22 @@ class view {
         require_capability('mod/idetestfeedback:viewall', $this->context);
         require_capability('mod/idetestfeedback:comment', $this->context);
 
-        $changed = (new feedback_saver($this->repository))
+        ['written' => $written, 'cleared' => $cleared] = (new feedback_saver($this->repository))
             ->save($this->runid, $this->submitted_feedback(), (int) $this->user->id);
 
+        if ($written || $cleared) {
+            feedback_saved::create([
+                'objectid'      => $this->run->id,
+                'context'       => $this->context,
+                'relateduserid' => $this->run->userid,
+                'other'         => ['written' => count($written), 'cleared' => count($cleared)],
+            ])->trigger();
+        }
+
         $notified = false;
-        if ($changed && optional_param('notify', 0, PARAM_BOOL)) {
+        if ($written && optional_param('notify', 0, PARAM_BOOL)) {
             $notifier = new feedback_notifier($this->cm);
-            $notified = $notifier->notify($this->run, $changed, $this->user);
+            $notified = $notifier->notify($this->run, $written, $this->user);
         }
 
         redirect(

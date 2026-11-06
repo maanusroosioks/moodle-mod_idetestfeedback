@@ -26,6 +26,9 @@ namespace mod_idetestfeedback\local;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_idetestfeedback\local\feedback_notifier::class)]
 final class feedback_notifier_test extends \advanced_testcase {
+    /** @var string Input that breaks when escaped too often, too rarely, or not Unicode safe. */
+    private const TRICKY = '< > & &lt; &gt; &amp; \' \\\' 碁 \\ \\\\';
+
     /** @var \cm_info */
     private \cm_info $cm;
 
@@ -86,5 +89,17 @@ final class feedback_notifier_test extends \advanced_testcase {
         $message = $this->notify(['testname' => 'testAdd', 'testsuite' => 'CalcTest', 'status' => 'FAILED'], 'See above');
 
         $this->assertStringContainsString('CalcTest#testAdd', $message->fullmessage);
+    }
+
+    public function test_notify_keeps_tricky_text_plain_and_escapes_it_once_in_html(): void {
+        $message = $this->notify(
+            ['testname' => self::TRICKY, 'testsuite' => self::TRICKY, 'status' => 'FAILED'],
+            self::TRICKY
+        );
+
+        $this->assertStringContainsString(self::TRICKY . '#' . self::TRICKY . "\n" . self::TRICKY, $message->fullmessage);
+        $this->assertStringContainsString(s(self::TRICKY) . '#' . s(self::TRICKY), $message->fullmessagehtml);
+        $this->assertStringNotContainsString(self::TRICKY, $message->fullmessagehtml);
+        $this->assertStringNotContainsString(s(s(self::TRICKY)), $message->fullmessagehtml);
     }
 }
