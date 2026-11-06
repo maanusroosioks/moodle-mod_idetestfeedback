@@ -484,6 +484,25 @@ final class submit_test_run_test extends \advanced_testcase {
         $this->assertSame(1, (int) $files[0]->truncated);
     }
 
+    public function test_an_oversized_message_is_clipped_by_bytes_on_a_character_boundary(): void {
+        [$result] = $this->stored_results($this->submit($this->params([
+            'results' => [$this->testcase(['status' => 'FAILED', 'message' => 'x' . str_repeat('õ', 40000)])],
+        ])));
+
+        $this->assertSame(65535, strlen($result->message));
+        $this->assertTrue(mb_check_encoding($result->message, 'UTF-8'));
+    }
+
+    public function test_a_message_within_the_limit_is_kept_whole(): void {
+        $message = str_repeat('y', 65536);
+
+        [$result] = $this->stored_results($this->submit($this->params([
+            'results' => [$this->testcase(['status' => 'FAILED', 'message' => $message])],
+        ])));
+
+        $this->assertSame($message, $result->message);
+    }
+
     public function test_it_rejects_more_than_the_maximum_number_of_files(): void {
         $files = array_fill(0, 201, [
             'path' => 'tests/test.py', 'content' => null, 'truncated' => false,

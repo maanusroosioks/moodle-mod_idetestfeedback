@@ -27,6 +27,9 @@ class run_recorder {
     /** @var int Most bytes of content kept per test file. */
     private const MAX_FILE_BYTES = 524288;
 
+    /** @var int Most bytes kept of a test case's failure message. */
+    private const MAX_MESSAGE_BYTES = 65536;
+
     /** @var array<string, int> Column widths from db/install.xml. */
     private const MAX_LENGTHS = [
         'ide'            => 50,
@@ -105,7 +108,7 @@ class run_recorder {
             $result->testname        = self::clip($entry['testname'], 'testname');
             $result->status          = $entry['status'];
             $result->durationms      = $entry['durationms'];
-            $result->message         = $entry['message'];
+            $result->message         = self::clip_message($entry['message']);
             $result->sourcefilepath  = self::clip($source['path'] ?? null, 'sourcefilepath');
             $result->sourcestartline = $source['startline'] ?? null;
             $result->sourceendline   = $source['endline'] ?? null;
@@ -169,6 +172,16 @@ class run_recorder {
         $value = trim((string) $value);
 
         return $value === '' || \core_text::strlen($value) > self::MAX_LENGTHS[$column] ? null : $value;
+    }
+
+    /**
+     * Clips a failure message to MAX_MESSAGE_BYTES on a character boundary.
+     *
+     * @param string|null $message the submitted message
+     * @return string|null
+     */
+    private static function clip_message(?string $message): ?string {
+        return $message === null ? null : mb_strcut($message, 0, self::MAX_MESSAGE_BYTES, 'UTF-8');
     }
 
     /**
