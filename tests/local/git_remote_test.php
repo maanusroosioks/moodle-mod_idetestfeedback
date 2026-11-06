@@ -67,6 +67,13 @@ final class git_remote_test extends \basic_testcase {
         ];
     }
 
+    /**
+     * A git remote maps to its web page, when it has one.
+     *
+     * @param string $remote the git remote
+     * @param string|null $expected the expected web URL
+     * @dataProvider remotes
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('remotes')]
     public function test_web_url(string $remote, ?string $expected): void {
         $this->assertSame($expected, git_remote::web_url($remote));

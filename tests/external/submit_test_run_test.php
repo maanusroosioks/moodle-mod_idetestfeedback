@@ -262,6 +262,7 @@ final class submit_test_run_test extends \advanced_testcase {
      *
      * @param string[] $statuses the statuses to submit, one result each
      * @param status $expected the overall run status that should be stored
+     * @dataProvider run_status_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('run_status_provider')]
     public function test_run_status_is_the_worst_outcome_reported(array $statuses, status $expected): void {
@@ -516,6 +517,7 @@ final class submit_test_run_test extends \advanced_testcase {
      *
      * @param int $startline the first line to submit
      * @param int $endline the last line to submit
+     * @dataProvider invalid_source_lines_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('invalid_source_lines_provider')]
     public function test_it_rejects_an_impossible_source_line_range(int $startline, int $endline): void {
@@ -635,6 +637,12 @@ final class submit_test_run_test extends \advanced_testcase {
         $this->submit_payload($this->params(), '"a string"');
     }
 
+    public function test_it_rejects_a_payload_that_is_a_list(): void {
+        $this->expect_rejection('validation_invalidpayload');
+
+        $this->submit_payload($this->params(), '[{"results": []}]');
+    }
+
     public function test_it_rejects_a_payload_carrying_an_unexpected_key(): void {
         $this->expectException(\invalid_parameter_exception::class);
 
@@ -689,6 +697,7 @@ final class submit_test_run_test extends \advanced_testcase {
      * Impossible run and test timings are rejected.
      *
      * @param array $overrides the parameters carrying the impossible timing
+     * @dataProvider invalid_timing_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('invalid_timing_provider')]
     public function test_it_rejects_impossible_timing(array $overrides): void {

@@ -33,6 +33,8 @@ use mod_idetestfeedback\local\status;
 class status_badge implements renderable, templatable {
     /**
      * Creates the badge.
+     *
+     * @param string $status a status as stored on the run or result row
      */
     public function __construct(
         /** @var string A status as stored on the run or result row */
@@ -76,7 +78,7 @@ class status_badge implements renderable, templatable {
         }
 
         return [
-            'label' => $this->status,
+            'label' => $status?->label() ?? $this->status,
             'classes' => $classes,
         ];
     }

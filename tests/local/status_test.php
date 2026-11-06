@@ -37,10 +37,10 @@ final class status_test extends \basic_testcase {
             [status::ANY, 'PASSED', 'FAILED', 'ERROR', 'SKIPPED'],
             array_keys($options)
         );
-        $this->assertSame('PASSED', $options['PASSED']);
-        $this->assertSame('FAILED', $options['FAILED']);
-        $this->assertSame('ERROR', $options['ERROR']);
-        $this->assertSame('SKIPPED', $options['SKIPPED']);
+        $this->assertSame(get_string('status_passed', 'mod_idetestfeedback'), $options['PASSED']);
+        $this->assertSame(get_string('status_failed', 'mod_idetestfeedback'), $options['FAILED']);
+        $this->assertSame(get_string('status_error', 'mod_idetestfeedback'), $options['ERROR']);
+        $this->assertSame(get_string('status_skipped', 'mod_idetestfeedback'), $options['SKIPPED']);
     }
 
     public function test_tally_counts_every_status_including_absent_ones(): void {

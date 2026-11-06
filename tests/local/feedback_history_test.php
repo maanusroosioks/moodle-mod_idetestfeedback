@@ -63,6 +63,14 @@ final class feedback_history_test extends \basic_testcase {
         ];
     }
 
+    /**
+     * The outcome follows the status a test had then and has now.
+     *
+     * @param string $then the status when the feedback was written
+     * @param string $now the status in the run being shown
+     * @param feedback_outcome|null $expected the expected outcome
+     * @dataProvider outcome_provider
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('outcome_provider')]
     public function test_the_outcome_follows_the_status_pair(string $then, string $now, ?feedback_outcome $expected): void {
         $history = new feedback_history([self::build_result(['status' => $then])]);

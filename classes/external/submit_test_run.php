@@ -206,7 +206,7 @@ class submit_test_run extends external_api {
      */
     private static function decode_submission(array $params): submission {
         $decoded = json_decode($params['payload'], true);
-        if (!is_array($decoded)) {
+        if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
             throw new validation_exception('validation_invalidpayload');
         }
 

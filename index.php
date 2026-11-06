@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Lists every IDE Test Feedback activity in a course.
+ * Lists every IDE test feedback activity in a course.
  *
  * @package    mod_idetestfeedback
  * @copyright  2026 Maanus Roosioks

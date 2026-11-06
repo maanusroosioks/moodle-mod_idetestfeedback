@@ -255,8 +255,10 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     public function test_a_restore_keeps_the_key_once_the_original_is_gone(): void {
+        global $DB;
+
         $backupid = $this->backup();
-        \core_courseformat\formatactions::cm($this->course)->delete($this->instance->cmid);
+        (new repository($DB))->delete_instance((int) $this->instance->id);
 
         $copy = $this->restore($backupid);
 

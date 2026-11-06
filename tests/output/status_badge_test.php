@@ -46,6 +46,7 @@ final class status_badge_test extends \basic_testcase {
      *
      * @param string $status a status as stored on the run or result row
      * @param string $expected the expected row class
+     * @dataProvider row_class_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('row_class_provider')]
     public function test_row_class(string $status, string $expected): void {
@@ -61,10 +62,16 @@ final class status_badge_test extends \basic_testcase {
         return $this->createMock(\renderer_base::class);
     }
 
-    public function test_export_for_template_labels_the_badge_with_the_raw_status(): void {
+    public function test_export_for_template_labels_the_badge_with_the_status_name(): void {
         $exported = (new status_badge('PASSED'))->export_for_template($this->renderer());
 
-        $this->assertSame('PASSED', $exported['label']);
+        $this->assertSame(get_string('status_passed', 'mod_idetestfeedback'), $exported['label']);
+    }
+
+    public function test_export_for_template_labels_an_unknown_status_as_stored(): void {
+        $exported = (new status_badge('BOGUS'))->export_for_template($this->renderer());
+
+        $this->assertSame('BOGUS', $exported['label']);
     }
 
     /**
@@ -87,6 +94,7 @@ final class status_badge_test extends \basic_testcase {
      *
      * @param string $status a status as stored on the run or result row
      * @param string $expected the expected CSS classes
+     * @dataProvider classes_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('classes_provider')]
     public function test_export_for_template_classes(string $status, string $expected): void {

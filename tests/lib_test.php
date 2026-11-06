@@ -201,6 +201,7 @@ final class lib_test extends advanced_testcase {
      *
      * @param string $feature a FEATURE_* constant, or an unknown string
      * @param string|bool|null $expected the expected support value
+     * @dataProvider supports_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('supports_provider')]
     public function test_supports(string $feature, string|bool|null $expected): void {

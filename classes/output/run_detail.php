@@ -44,6 +44,19 @@ class run_detail implements renderable, templatable {
 
     /**
      * Creates the run detail.
+     *
+     * @param stdClass $run the run being shown
+     * @param stdClass[] $results the run's test case results
+     * @param stdClass[] $files the test files captured with the run
+     * @param string|null $studentname the run's owner, or null to leave it out
+     * @param context $context the activity context, for formatting feedback
+     * @param bool $cancomment whether the viewer may edit feedback
+     * @param feedback_history $history the tests a teacher commented on in the student's earlier runs
+     * @param url $backurl the run list this run was opened from
+     * @param url $runurl the run's own page, which the feedback form posts to and files open from
+     * @param int $page zero based page number within the results
+     * @param int $perpage results per page
+     * @param string $pagingbar the rendered paging bar
      */
     public function __construct(
         /** @var stdClass The run being shown */

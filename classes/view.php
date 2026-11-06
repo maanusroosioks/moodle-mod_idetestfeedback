@@ -87,7 +87,13 @@ class view {
     /**
      * Sets the page up and settles every access question, before any output.
      *
+     * @param int $cmid the course module id
+     * @param int $runid the run to show in detail, or 0 for the run list
+     * @param int $page zero based page number within the run list, or within the run's results
+     * @param int $filteruserid show only this student's runs, or 0 for all students
      * @param string $filterstatus show only runs with this status, or '' for all statuses
+     * @param int $listpage the run list page a run was opened from, for the way back
+     * @param int $fileid the run's file to show on its own, or 0 for the whole run
      */
     public function __construct(
         /** @var int The course module id */

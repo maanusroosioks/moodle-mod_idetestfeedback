@@ -72,6 +72,15 @@ final class run_detail_feedback_test extends \advanced_testcase {
         ];
     }
 
+    /**
+     * Each outcome is shown as its badge.
+     *
+     * @param string $then the status when the feedback was written
+     * @param string $now the status in the run being shown
+     * @param string $identifier the badge's string identifier
+     * @param string $classes the badge's CSS classes
+     * @dataProvider outcome_provider
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('outcome_provider')]
     public function test_an_outcome_is_badged(string $then, string $now, string $identifier, string $classes): void {
         $badges = $this->detail([self::testresult(['status' => $then])])

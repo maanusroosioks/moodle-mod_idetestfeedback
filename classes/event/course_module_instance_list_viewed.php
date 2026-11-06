@@ -17,7 +17,7 @@
 namespace mod_idetestfeedback\event;
 
 /**
- * The list of IDE Test Feedback activities in a course was viewed.
+ * The list of IDE test feedback activities in a course was viewed.
  *
  * @package    mod_idetestfeedback
  * @copyright  2026 Maanus Roosioks

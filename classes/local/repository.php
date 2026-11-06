@@ -29,6 +29,8 @@ class repository {
 
     /**
      * Creates the repository.
+     *
+     * @param \moodle_database $db the database to read and write through
      */
     public function __construct(
         /** @var \moodle_database The database to read and write through */
@@ -414,7 +416,7 @@ class repository {
      * Finds or stores one blob per distinct body, within the activity.
      *
      * @param int $instanceid the activity the bodies belong to
-     * @param array<string, \stdClass> $bodies canonicalised files by path
+     * @param \stdClass[] $bodies canonicalised files, keyed by path
      * @param int $timecreated when the run was submitted
      * @return array<string, int> blob id by content hash
      */

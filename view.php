@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Shows the test runs submitted to one IDE Test Feedback activity.
+ * Shows the test runs submitted to one IDE test feedback activity.
  *
  * @package    mod_idetestfeedback
  * @copyright  2026 Maanus Roosioks

@@ -43,10 +43,19 @@ enum status: string {
         $options = [self::ANY => get_string('allstatuses', 'mod_idetestfeedback')];
 
         foreach (self::cases() as $status) {
-            $options[$status->value] = $status->value;
+            $options[$status->value] = $status->label();
         }
 
         return $options;
+    }
+
+    /**
+     * The status as shown to people.
+     *
+     * @return string
+     */
+    public function label(): string {
+        return get_string('status_' . strtolower($this->value), 'mod_idetestfeedback');
     }
 
     /**
@@ -77,7 +86,7 @@ enum status: string {
     /**
      * The worst outcome in a set of counts, which is the status of the run as a whole.
      *
-     * @param array<string, int> $counts from {@see tally()}
+     * @param int[] $counts count per status value, from {@see tally()}
      * @return self
      */
     public static function worst(array $counts): self {

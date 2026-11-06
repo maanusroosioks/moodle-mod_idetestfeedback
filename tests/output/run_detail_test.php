@@ -56,6 +56,7 @@ final class run_detail_test extends \basic_testcase {
      *
      * @param string $path the file the code came from
      * @param string $expected the Prism language it should be tagged with
+     * @dataProvider language_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('language_provider')]
     public function test_language_is_taken_from_the_file_extension(string $path, string $expected): void {
