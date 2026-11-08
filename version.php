@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_idetestfeedback';
-$plugin->version   = 2026092400;
+$plugin->version   = 2026110800;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->release   = '1.0.0';
