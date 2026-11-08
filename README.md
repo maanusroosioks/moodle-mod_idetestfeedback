@@ -8,9 +8,24 @@ cases.
 Submissions arrive through a Moodle web service, typically called by a Java
 middleware that authenticates the student via OAuth and forwards the test run.
 
+The plugin is one part of a three-part system:
+
+- [ide-test-feedback-vscode](https://github.com/maanusroosioks/ide-test-feedback-vscode)
+  — the VS Code extension that runs the student's tests and sends the results.
+- [ide-feedback-gateway](https://github.com/maanusroosioks/ide-feedback-gateway)
+  — the Java middleware that authenticates the student and calls this plugin's
+  web service.
+- This plugin, which stores and displays the runs.
+
+Without the middleware, nothing reaches the plugin unless you call the web service
+yourself (see *Trying it without the middleware* below).
+
+Bugs and feature requests:
+[issue tracker](https://github.com/maanusroosioks/moodle-mod_idetestfeedback/issues).
+
 ## How it works
 
-1. A teacher adds an **IDE Test Feedback** activity to a course. Saving it
+1. A teacher adds an **IDE test feedback** activity to a course. Saving it
    generates a unique **assignment key**.
 2. The student pastes that key into their IDE plugin.
 3. When the student runs their tests, the IDE (via the Java middleware) calls the
@@ -125,7 +140,7 @@ Each `results` entry:
 | `status` | alpha | yes | One of `PASSED`, `FAILED`, `SKIPPED`, `ERROR`, in any letter case. |
 | `testsuite` | string | no | |
 | `durationms` | int | no | |
-| `message` | string | no | Failure / error message. |
+| `message` | string | no | Failure / error message. Clipped to 64 KB. |
 | `source` | object | no | Where the test case came from (see below). |
 
 Each `results[].source` object says where in the run's `testfiles` the test came
@@ -186,7 +201,7 @@ instead of `runid`, with the message in the site language:
 {
   "exception": "mod_idetestfeedback\\local\\validation_exception",
   "errorcode": "validation_usernotfound",
-  "message": "No active user was found with the email \"student@example.com\"."
+  "message": "No active user was found with the submitted email."
 }
 ```
 
@@ -294,15 +309,40 @@ notification preferences.
 | `mod/idetestfeedback:submit` | *none* | Submit results via the web service on behalf of any user (`RISK_PERSONAL`, `RISK_SPAM`). Intended to be granted only to the middleware's service account. |
 | `mod/idetestfeedback:addinstance` | editingteacher, manager | Add the activity to a course. |
 
+## Privacy
+
+The plugin stores, for each test run a student submits:
+
+- which student it belongs to, and when it was submitted;
+- the IDE, project name, git commit hash and git remote URL (with any
+  credentials removed);
+- each test's suite, name, status, duration and failure message, and where in
+  the project the test is defined;
+- the paths and contents of the test files captured with the run, unless the
+  student turned off sending source code.
+
+It also stores the feedback teachers write on individual test results, together
+with the teacher who wrote it, and sends students a Moodle notification about new
+feedback when the teacher asks for one.
+
+The student's email address is sent with every submission but is only used to
+find their Moodle account; it is not stored. Nothing is sent to external
+services by this plugin.
+
+All of this is declared through the Moodle Privacy API and included in data
+exports and deletion requests. Deleting a teacher's data keeps the feedback they
+wrote but removes its link to them.
+
 ## Installation
 
-1. Copy this directory to `public/mod/idetestfeedback` in your Moodle tree
-   (this repo is already checked out at that path).
-2. Run the upgrade:
+1. Install the plugin, either:
+   - from the ZIP, under **Site administration → Plugins → Install plugins**, or
+   - by extracting it into `mod/idetestfeedback` (Moodle 4.5–5.0) or
+     `public/mod/idetestfeedback` (Moodle 5.1 and later) in your Moodle tree.
+2. Complete the installation in **Site administration → Notifications**, or run the upgrade:
    ```
    php admin/cli/upgrade.php
    ```
-   or visit **Site administration → Notifications**.
 3. Set up the account the middleware calls Moodle as:
    1. Create a user for the middleware. It needs no course enrolments.
    2. Create a role that can be assigned in the system context, allowing
@@ -313,6 +353,56 @@ notification preferences.
       installed disabled, and add the user to its authorised users.
    4. Create a token for the user on that service and configure the middleware
       with it.
+
+### Trying it without the middleware
+
+After step 3, you can send a run straight to the web service as the middleware's
+account. Enrol a student in a course, add an IDE test feedback activity, and copy
+the assignment key shown on it. Then run:
+
+```bash
+curl -s https://moodle.example.com/webservice/rest/server.php \
+    --data-urlencode wstoken=YOUR_TOKEN \
+    --data-urlencode wsfunction=mod_idetestfeedback_submit_test_run \
+    --data-urlencode moodlewsrestformat=json \
+    --data-urlencode email=student@example.com \
+    --data-urlencode assignmentkey=YOUR_ASSIGNMENT_KEY \
+    --data-urlencode ide=VSCODE \
+    --data-urlencode projectname=calc \
+    --data-urlencode commithash=a1b2c3d \
+    --data-urlencode repourl=https://github.com/ada/calc.git \
+    --data-urlencode payload@- <<'JSON'
+{
+  "results": [
+    {
+      "testsuite": "CalculatorTest",
+      "testname": "addsTwoNumbers",
+      "status": "PASSED",
+      "durationms": 4,
+      "source": {"path": "src/test/java/CalculatorTest.java", "startline": 4, "endline": 7}
+    },
+    {
+      "testsuite": "CalculatorTest",
+      "testname": "dividesByZero",
+      "status": "FAILED",
+      "durationms": 2,
+      "message": "expected ArithmeticException",
+      "source": {"path": "src/test/java/CalculatorTest.java", "startline": 9, "endline": 12}
+    }
+  ],
+  "testfiles": [
+    {
+      "path": "src/test/java/CalculatorTest.java",
+      "content": "import org.junit.jupiter.api.Test;\n\nclass CalculatorTest {\n    @Test\n    void addsTwoNumbers() {\n        assertEquals(4, new Calculator().add(2, 2));\n    }\n\n    @Test\n    void dividesByZero() {\n        assertThrows(ArithmeticException.class, () -> new Calculator().divide(1, 0));\n    }\n}\n"
+    }
+  ]
+}
+JSON
+```
+
+The response is `{"runid": ...}`. The run then appears on the activity page, for
+the student and for the course's teachers. If something is wrong, the response
+holds an `errorcode` instead (see *Validation* above).
 
 ### Requirements
 
@@ -369,3 +459,12 @@ bin/moodle-docker-compose exec webserver /root/.composer/vendor/bin/phpcs \
 
 On WSL, make sure your user can talk to the Docker daemon first
 (`sudo usermod -aG docker $USER`, then `wsl --shutdown` and reopen).
+
+## Licence
+
+Copyright 2026 Maanus Roosioks
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See [LICENSE](LICENSE) for the full text.
