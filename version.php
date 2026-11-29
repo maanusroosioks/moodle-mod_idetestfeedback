@@ -28,5 +28,5 @@ $plugin->component = 'mod_idetestfeedback';
 $plugin->version   = 2026112900;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 503];
-$plugin->release   = '1.0.0';
+$plugin->release   = '1.0.1';
 $plugin->maturity  = MATURITY_STABLE;
